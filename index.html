@@ -162,7 +162,7 @@ var IMPORT_KEY="mensetsu_import_v1";
 
 /* ---------- データを整える ---------- */
 var DATA=null, QUESTIONS=[], GROUPS=[], TIPS_SECS=[], KNOW_SECS=[], KIND="kigyo", T={}, ITEMS=[], SAVE_KEY="";
-function guessKind(title){title=String(title||"");if(/株式会社|有限会社|合同会社|社団法人|財団法人/.test(title))return "kigyo";return /(市役所|町役場|村役場|県庁|職員|公務員|国家|専門官|庁|署|消防|警察|自衛|大学校|[市町村県](大卒|高卒|[\s　]))/.test(title)?"komuin":"kigyo"}
+function guessKind(title){title=String(title||"");if(/高校|高等学校|高専|高等専門学校|学院|学園/.test(title)&&!/株式会社|大学校/.test(title))return "koko";if(/株式会社|有限会社|合同会社|社団法人|財団法人/.test(title))return "kigyo";return /(市役所|町役場|村役場|県庁|職員|公務員|国家|専門官|庁|署|消防|警察|自衛|大学校|[市町村県](大卒|高卒|[\s　]))/.test(title)?"komuin":"kigyo"}
 function normalize(raw){
   // 受け取れる形：{kind, name, profile, date, star:[], items:[], mondo:{sections}, kenkyu:{sections}} か、問答集JSONそのもの {title, sections}
   if(!raw||typeof raw!=="object")return null;
@@ -211,11 +211,14 @@ function factsFrom(k){
 }
 function setup(raw){
   DATA=normalize(raw); if(!DATA)return false;
-  KIND=DATA.kind==="komuin"?"komuin":"kigyo";
+  KIND=DATA.kind==="komuin"?"komuin":DATA.kind==="koko"?"koko":"kigyo";
   QUESTIONS=DATA.questions; GROUPS=DATA.groups; TIPS_SECS=DATA.tips; KNOW_SECS=DATA.know;
-  T=KIND==="komuin"?{ic:"🏛",onsha:"受験先",nyusha:"採用",org:"自治体・官庁",kind:"公務員",watch:"行政の視点"}:
+  T=KIND==="koko"?{ic:"🏫",onsha:"本校",nyusha:"入学",org:"高校",kind:"高校入試",watch:"学校理解",who:"「この高校で学びたい気持ちがあるか」「3年間（4年間）通い続けられるか」"}:
+    KIND==="komuin"?{ic:"🏛",onsha:"受験先",nyusha:"採用",org:"自治体・官庁",kind:"公務員",watch:"行政の視点"}:
                     {ic:"🏢",onsha:"御社",nyusha:"入社",org:"会社",kind:"企業",watch:"会社理解"};
-  ITEMS=Array.isArray(DATA.items)&&DATA.items.length?DATA.items:(KIND==="komuin"?
+  if(!T.who)T.who="「一緒に働きたい人か」「本当に"+T.nyusha+"してくれるか」";
+  ITEMS=Array.isArray(DATA.items)&&DATA.items.length?DATA.items:KIND==="koko"?
+    [["結論・要点",20],["具体性",20],["学校理解・志望の一貫性",20],["入学後の意欲・誠実さ",20],["話し方・言葉づかい",20]]:(KIND==="komuin"?
     [["結論・要点",20],["具体性",20],["行政の視点",20],["受験先の理解・志望の一貫性",20],["熱意・誠実さ・話し方",20]]:
     [["結論・要点",20],["具体性",20],["会社理解・志望の一貫性",20],["熱意・誠実さ",20],["話し方・言葉遣い",20]]);
   SAVE_KEY="mensetsu_"+(CODE||("imp_"+hash(DATA.title+QUESTIONS.length)));
@@ -301,7 +304,7 @@ function bindConsent(){var a=$("agree"),g=$("go");a.onchange=function(){g.disabl
 function daysLeft(){var m=String(DATA.date||"").match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/);if(!m)return null;var t=new Date(+m[1],+m[2]-1,+m[3]),n=new Date();n=new Date(n.getFullYear(),n.getMonth(),n.getDate());return Math.round((t-n)/86400000)}
 function viewHome(){
   var steps=[["tips","💡","① 面接の心得","段階ごとに見られること、逆質問、当日の注意。"]];
-  if(KNOW_SECS.length)steps.push(["know","📘","② 研究シートで知識を入れる",T.org+"の基本・強み・求める人物像・最新ニュース。"]);
+  if(KNOW_SECS.length)steps.push(["know","📘","② 研究シートで知識を入れる",(KIND==="koko"?"高校の基本・入試のしくみ・特色・校訓・進路。":T.org+"の基本・強み・求める人物像・最新ニュース。")]);
   steps.push(["list","📋",(KNOW_SECS.length?"③":"②")+" "+QUESTIONS.length+"問を1問ずつ練習","声に出して答えると、AIが採点・添削し、アドバイスと模範例を出します。"],
              ["mock","🎯",(KNOW_SECS.length?"④":"③")+" 本番モード","面接官が質問を読み上げ、続けて答えます。最後にまとめて採点。"],
              ["record","📈","きろく","点数の記録。印刷して先生に見せましょう。"]);
@@ -339,7 +342,7 @@ function viewKnow(){
   secCards(KNOW_SECS,"k")}
 function bindKnow(){bindOpen()}
 function viewTips(){
-  return '<div class="card"><h2>💡 面接の心得</h2><p>面接官は「一緒に働きたい人か」「本当に'+T.nyusha+'してくれるか」を見ています。大切なのは、うまく話すことではなく、本当のことを、心を込めて話すことです。</p></div>'+
+  return '<div class="card"><h2>💡 面接の心得</h2><p>面接官は'+T.who+'を見ています。大切なのは、うまく話すことではなく、本当のことを、心を込めて話すことです。</p></div>'+
   '<div class="card"><h2>答えの型（PREP）</h2>'+KATA.map(function(k){return '<div class="kata"><b>'+esc(k.lb)+'</b><br>'+esc(k.guide)+'</div>'}).join("")+
   '<ul class="small"><li>1問1分以内（約300字）。長くなったら結論で締める。</li><li>主語は「私」。「自分」「〜っす」「なんか」「やっぱり」は使わない。</li><li>回答例の【　】は、あなた自身の事実を入れる欄。<b>作り話はしない。</b></li></ul></div>'+
   (TIPS_SECS.length?'<div class="card"><button class="btn line sm" id="openAll">全部ひらく</button></div>'+secCards(TIPS_SECS,"t"):'')+
@@ -500,12 +503,13 @@ function postJSON(url,body){
 }
 function sysBase(){
   var a=[
-  "あなたは熊本の予備校「江原予備校」で"+(KIND==="komuin"?"公務員試験の面接":"就職面接")+"を指導しているベテラン講師です。生徒の面接練習の回答（音声入力の文字起こしのことがあります）を、日本語で、やさしく具体的に指導します。",
+  "あなたは熊本の予備校「江原予備校」で"+(KIND==="komuin"?"公務員試験の面接":KIND==="koko"?"高校入試の面接":"就職面接")+"を指導しているベテラン講師です。生徒の面接練習の回答（音声入力の文字起こしのことがあります）を、日本語で、やさしく具体的に指導します。",
   "この予備校には、不登校や中退を経験した生徒、通信制高校の生徒、社会人など、勉強や面接に自信がない生徒も多く来ます。短い文で、前向きに。ただし甘くしすぎず、合格に必要なことははっきり伝えます。",
   "【受験先】"+clip(DATA.title,160)];
   if(DATA.profile)a.push("【生徒のプロフィール（本人の事実）】"+clip(DATA.profile,700));
   if(DATA.facts)a.push("【受験先の事実（研究シートより）】\n"+clip(DATA.facts,1200));
-  a.push(KIND==="komuin"?
+  if(KIND==="koko")a.push("【高校入試の面接で見ること】その高校・学科で学びたい理由（学校の事実と自分の経験が結びついているか）、中学校生活での取り組み、入学後の目標、通い続ける意欲、正直さ・礼儀。生徒は中学生や、不登校・中退を経験した人が多いので、言葉はやさしく、小学校高学年でも分かる表現で。欠席や不登校の理由を深く問いただす指導はしない（話したくないことは話さなくてよい）。");
+  else a.push(KIND==="komuin"?
     "【公務員面接で見ること】住民の立場で考えられるか（行政の視点）、その自治体・官庁を選んだ理由と理解、協調性・誠実さ、困難への向き合い方、長く地域に貢献する覚悟、これまでの回答との一貫性。":
     "【企業面接で見ること】入社意欲、会社と仕事への理解、価値観の一致、人柄・誠実さ、長く働く覚悟、これまでの回答との一貫性。");
   a.push("【ルール】句読点の不足、変換ミス、言いよどみは減点しない（多い場合はアドバイスで一言）。声・表情・姿勢は評価しない。話し言葉として不適切な表現（〜っす、なんか、やっぱり、〜とか、ら抜き言葉、「自分」を一人称に使う）は減点し、言い換えを示す。");
@@ -653,7 +657,7 @@ function bindResult(){
 
 /* ---------- AIにつながっていないとき ---------- */
 function copyPrompt(c,ans){
-  return "あなたは予備校の"+(KIND==="komuin"?"公務員試験":"就職")+"面接の講師です。次の面接を受ける生徒の回答を採点してください。\n【受験先】"+DATA.title+"\n"+
+  return "あなたは予備校の"+(KIND==="komuin"?"公務員試験":KIND==="koko"?"高校入試の":"就職")+"面接の講師です。次の面接を受ける生徒の回答を採点してください。\n【受験先】"+DATA.title+"\n"+
   (DATA.profile?"【生徒のプロフィール】"+DATA.profile+"\n":"")+
   "採点の観点（100点）："+ITEMS.map(function(x){return x[0]+x[1]}).join("／")+"。\n"+
   "次の順で、やさしい言葉で書いてください：①点数と観点ごとの点 ②総評 ③良かったところ ④添削（原文→言い直し例→理由） ⑤アドバイス ⑥この生徒の事実を使った模範回答（200〜280字、新しい事実は作らない） ⑦面接官の追撃質問を1つ ⑧先生からひとこと。\n\n"+
